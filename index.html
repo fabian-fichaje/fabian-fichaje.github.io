@@ -106,6 +106,21 @@ textarea{min-height:60px;resize:vertical}
 .edseg{display:grid;grid-template-columns:1fr 1fr 40px;gap:8px;align-items:end}
 .edseg button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--danger);font-size:18px;cursor:pointer}
 .err{color:var(--danger);font-size:13px}
+.tabs.t3{grid-template-columns:1fr 1fr 1fr}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface2);border-radius:10px;padding:3px}
+.seg3 button{border:0;background:none;color:var(--muted);font:600 14px var(--sans);padding:8px;border-radius:8px;cursor:pointer}
+.seg3 button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.pnav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:14px 0 4px}
+.pnav button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:18px;cursor:pointer}
+.pname{font-weight:700;font-size:16px;text-align:center;flex:1}
+.hero{font-family:var(--mono);font-size:clamp(38px,11vw,52px);font-weight:500;line-height:1;margin-top:10px;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px;margin-top:16px;padding-top:18px;border-bottom:1px solid var(--line)}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.bar i{display:block;width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:var(--accent);min-height:2px}
+.bar.cur i{background:var(--fg)}
+.bar small{font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:3px;white-space:nowrap}
+.blabels{display:flex;gap:6px;margin-top:4px}
+.blabels span{flex:1;text-align:center;font-size:11px;color:var(--muted);font-weight:600;min-width:0;white-space:nowrap;overflow:hidden}
 @media (prefers-reduced-motion:no-preference){.state.in .dot{animation:beat 2s ease-in-out infinite}@keyframes beat{50%{opacity:.45}}}
 </style>
 </head>
@@ -116,9 +131,10 @@ textarea{min-height:60px;resize:vertical}
     <div class="date" id="today"></div>
   </header>
 
-  <div class="tabs" role="tablist">
+  <div class="tabs t3" role="tablist">
     <button role="tab" id="tab-hoy" aria-selected="true">Hoy</button>
     <button role="tab" id="tab-mes" aria-selected="false">Mes</button>
+    <button role="tab" id="tab-res" aria-selected="false">Resumen</button>
   </div>
 
   <div id="banner" class="msg" hidden></div>
@@ -162,6 +178,20 @@ textarea{min-height:60px;resize:vertical}
       <button class="btn small" id="bkLoad">Restaurar copia</button>
     </div>
     <input type="file" id="bkFile" accept=".json,application/json" hidden>
+  </section>
+
+  <section id="view-res" class="card" hidden>
+    <div class="seg3" id="rMode">
+      <button data-m="semana" aria-pressed="true">Semana</button>
+      <button data-m="mes" aria-pressed="false">Mes</button>
+      <button data-m="anio" aria-pressed="false">Año</button>
+    </div>
+    <div class="pnav"><button id="rPrev" aria-label="Anterior">‹</button><div class="pname" id="rName"></div><button id="rNext" aria-label="Siguiente">›</button></div>
+    <div class="hero" id="rTotal">0:00</div>
+    <div class="sub">horas trabajadas</div>
+    <div class="bars" id="rBars"></div>
+    <div class="blabels" id="rLabels"></div>
+    <div class="totals" id="rStats" style="margin-top:16px"></div>
   </section>
 </div>
 
@@ -253,7 +283,7 @@ textarea{min-height:60px;resize:vertical}
     saveDay(key, day);
   }
 
-  function render(){ renderToday(); renderMonth(); }
+  function render(){ renderToday(); renderMonth(); if (!$('view-res').hidden) renderRes(); }
 
   function renderToday(){
     const key = ymd(new Date());
@@ -443,14 +473,77 @@ textarea{min-height:60px;resize:vertical}
     } catch(_){ banner('Ese archivo no es una copia válida de Mi Fichaje.', true); }
   };
 
+  // ---------- recuentos semana / mes / año ----------
+  const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  function monday(d){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay()+6)%7); return x; }
+  function sumRange(a, b){ // a..b inclusive (Date)
+    const todayKey = ymd(new Date()); let w=0, p=0, n=0; const counts={};
+    for (let d = new Date(a); d <= b; d.setDate(d.getDate()+1)){
+      const k = ymd(d), day = getDay(k); if (!day) continue;
+      if ((day.segs||[]).length){ const c = dayCalc(day, k===todayKey); w += c.worked; p += c.pause; n++; }
+      const t = day.t||'trabajo'; if (t!=='trabajo') counts[t]=(counts[t]||0)+1;
+    }
+    return {w, p, n, counts};
+  }
+  const fmtL = m => { const s = fmt(m); const [h,mm] = s.split(':'); return h.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+':'+mm; };
+  let rMode = 'semana', rRef = new Date();
+  function renderRes(){
+    document.querySelectorAll('#rMode button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.m===rMode)));
+    const now = new Date(); let a, b, name, groups = [];
+    if (rMode==='semana'){
+      a = monday(rRef); b = new Date(a); b.setDate(a.getDate()+6);
+      const f = d => d.getDate()+' '+d.toLocaleDateString('es-ES',{month:'short'}).replace('.','');
+      name = (ymd(a)===ymd(monday(now)) ? 'Esta semana · ' : '') + f(a)+' – '+f(b);
+      ['L','M','X','J','V','S','D'].forEach((l,i)=>{ const d=new Date(a); d.setDate(a.getDate()+i); groups.push({l, a:d, b:d, cur: ymd(d)===ymd(now)}); });
+    } else if (rMode==='mes'){
+      a = new Date(rRef.getFullYear(), rRef.getMonth(), 1); b = new Date(rRef.getFullYear(), rRef.getMonth()+1, 0);
+      name = cap(a.toLocaleDateString('es-ES',{month:'long', year:'numeric'}));
+      let s = new Date(a), i = 1;
+      while (s <= b){ const e = new Date(monday(s)); e.setDate(e.getDate()+6); const end = e > b ? new Date(b) : e;
+        groups.push({l:'S'+i, a:new Date(s), b:end, cur: now>=s && now<=new Date(end.getFullYear(),end.getMonth(),end.getDate(),23,59)}); s = new Date(end); s.setDate(s.getDate()+1); i++; }
+    } else {
+      a = new Date(rRef.getFullYear(), 0, 1); b = new Date(rRef.getFullYear(), 11, 31); name = 'Año ' + a.getFullYear();
+      MESES.forEach((l,i)=>groups.push({l, a:new Date(a.getFullYear(), i, 1), b:new Date(a.getFullYear(), i+1, 0), cur: now.getFullYear()===a.getFullYear() && now.getMonth()===i}));
+    }
+    $('rName').textContent = name;
+    const tot = sumRange(a, b > now ? now : b);
+    $('rTotal').textContent = fmtL(tot.w);
+    const vals = groups.map(g=> g.a > now ? null : sumRange(g.a, g.b > now ? now : g.b).w);
+    const max = Math.max(60, ...vals.filter(v=>v!=null));
+    const bars = $('rBars'), lab = $('rLabels'); bars.innerHTML=''; lab.innerHTML='';
+    groups.forEach((g,i)=>{
+      const v = vals[i]; const c = document.createElement('div'); c.className='bar'+(g.cur?' cur':'');
+      const sm = document.createElement('small'); sm.textContent = v ? (rMode==='semana' ? fmt(v) : Math.round(v/60)+'h') : '';
+      const bi = document.createElement('i'); bi.style.height = v ? Math.max(2, v/max*100)+'%' : '2px'; if (!v) bi.style.opacity = '.25';
+      c.append(sm, bi); bars.appendChild(c);
+      const sp = document.createElement('span'); sp.textContent = g.l; lab.appendChild(sp);
+    });
+    const st = $('rStats'); st.innerHTML='';
+    const add = (v,l)=>{ const s=document.createElement('div'); s.className='stat'; const bb=document.createElement('b'); bb.textContent=v; const sp=document.createElement('span'); sp.textContent=l; s.append(bb,sp); st.appendChild(s); };
+    add(String(tot.n), 'Días trabajados');
+    add(tot.n ? fmt(tot.w/tot.n) : '0:00', 'Media por día');
+    add(fmtL(tot.p), 'Pausas');
+    TYPES.slice(1).forEach(t=>{ if (tot.counts[t.k]) add(String(tot.counts[t.k]), 'Días de '+t.n.toLowerCase()); });
+  }
+  document.querySelectorAll('#rMode button').forEach(b=>b.onclick=()=>{ rMode=b.dataset.m; rRef=new Date(); renderRes(); });
+  function shiftRes(dir){
+    const r = new Date(rRef);
+    if (rMode==='semana') r.setDate(r.getDate()+7*dir); else if (rMode==='mes') r.setMonth(r.getMonth()+dir, 1); else r.setFullYear(r.getFullYear()+dir, 0, 1);
+    rRef = r; renderRes();
+  }
+  $('rPrev').onclick = ()=>shiftRes(-1); $('rNext').onclick = ()=>shiftRes(1);
+
   // ---------- navegación ----------
   function showTab(t){
     $('tab-hoy').setAttribute('aria-selected', String(t==='hoy'));
     $('tab-mes').setAttribute('aria-selected', String(t==='mes'));
-    $('view-hoy').hidden = t!=='hoy'; $('view-mes').hidden = t!=='mes';
+    $('tab-res').setAttribute('aria-selected', String(t==='res'));
+    $('view-hoy').hidden = t!=='hoy'; $('view-mes').hidden = t!=='mes'; $('view-res').hidden = t!=='res';
+    if (t==='res') renderRes();
   }
   $('tab-hoy').onclick = ()=>showTab('hoy');
   $('tab-mes').onclick = ()=>showTab('mes');
+  $('tab-res').onclick = ()=>showTab('res');
   $('prev').onclick = ()=>{ viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth()-1, 1); renderMonth(); };
   $('next').onclick = ()=>{ viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth()+1, 1); renderMonth(); };
 
