@@ -165,7 +165,7 @@ textarea{min-height:60px;resize:vertical}
   </section>
 </div>
 
-<p style="max-width:620px;margin:20px auto 0;text-align:center;font-size:14px"><a href="mailto:mifichaje.sugerencias@gmail.com?subject=Sugerencia%20Mi%20Fichaje" style="color:var(--accent);font-weight:600;text-decoration:none">✉ Enviar sugerencia o fallo</a></p><div class="sheet" id="sheet" hidden>
+<p style="max-width:620px;margin:20px auto 0;text-align:center;font-size:14px"><a href="mailto:sugerencias.misapps@gmail.com?subject=Sugerencia%20Mi%20Fichaje" style="color:var(--accent);font-weight:600;text-decoration:none">✉ Enviar sugerencia o fallo</a></p><div class="sheet" id="sheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="edTitle">
     <div class="row"><h2 id="edTitle">Editar día</h2><button class="link" id="edClose">Cerrar</button></div>
     <div>
@@ -464,7 +464,19 @@ textarea{min-height:60px;resize:vertical}
   load(); render();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(()=>{});
+    // Actualización automática: busca versión nueva al abrir o volver a la app y recarga sola.
+    const had = !!navigator.serviceWorker.controller; let rl = false;
+    navigator.serviceWorker.addEventListener('controllerchange', ()=>{
+      if (!had || rl) return; rl = true;
+      const sh = document.getElementById('sheet');
+      const busy = ()=> document.hidden || (sh && !sh.hidden);
+      if (!busy()) { location.reload(); return; }
+      const t = setInterval(()=>{ if (!busy()) { clearInterval(t); location.reload(); } }, 1000);
+    });
+    navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r=>{
+      r.update().catch(()=>{});
+      document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) r.update().catch(()=>{}); });
+    }).catch(()=>{});
   }
 })();
 </script>
