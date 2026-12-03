@@ -79,6 +79,8 @@ h2{margin:0;font-size:17px;font-weight:700}
 .day{aspect-ratio:1/1.08;max-width:100%;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);padding:4px;
   display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;cursor:pointer;font:inherit;text-align:left;min-width:0;overflow:hidden}
 .day .n{font-size:13px;font-weight:600}
+.day{position:relative}
+.day .nd{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
 .day .h{font-family:var(--mono);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .day.empty{visibility:hidden}
 .day.today{outline:2px solid var(--fg);outline-offset:-2px}
@@ -356,12 +358,14 @@ textarea{min-height:60px;resize:vertical}
         if (t!=='trabajo') counts[t] = (counts[t]||0)+1;
       }
       b.append(n,h);
-      b.setAttribute('aria-label', d+' '+(day? (TNAME[day.t||'trabajo']+(h.textContent?' '+h.textContent:'')) : 'sin registro'));
+      if (day && day.note){ const nd=document.createElement('i'); nd.className='nd'; nd.title='Tiene nota'; b.appendChild(nd); }
+      b.setAttribute('aria-label', d+' '+(day? (TNAME[day.t||'trabajo']+(h.textContent?' '+h.textContent:'')+(day.note?', con nota':'')) : 'sin registro'));
       b.onclick = ()=>openEditor(k);
       cal.appendChild(b);
     }
     const lg = $('legend'); lg.innerHTML='';
     TYPES.forEach(t=>{ const s=document.createElement('span'); const sw=document.createElement('i'); sw.className='sw'; sw.style.background='var(--t-'+t.k+')'; s.append(sw, document.createTextNode(t.n)); lg.appendChild(s); });
+    { const s=document.createElement('span'); const sw=document.createElement('i'); sw.className='sw'; sw.style.cssText='background:var(--warn);border-radius:50%;width:8px;height:8px'; s.append(sw, document.createTextNode('Con nota')); lg.appendChild(s); }
     const tot = $('totals'); tot.innerHTML='';
     const add = (v,l)=>{ const s=document.createElement('div'); s.className='stat'; const b=document.createElement('b'); b.textContent=v; const sp=document.createElement('span'); sp.textContent=l; s.append(b,sp); tot.appendChild(s); };
     add(fmt(workedTotal), 'Horas trabajadas');
