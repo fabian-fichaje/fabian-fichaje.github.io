@@ -102,6 +102,9 @@ label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bot
 select,input[type=time],textarea{width:100%;font:500 16px var(--sans);color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px}
 input[type=time]{font-family:var(--mono)}
 textarea{min-height:60px;resize:vertical}
+.notewrap{position:relative}
+.notewrap textarea{padding-right:48px}
+.noteclr{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:50%;border:0;background:var(--line);color:var(--fg);font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .types{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .types button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;padding:10px 6px;font:600 13px var(--sans);cursor:pointer;display:flex;align-items:center;gap:6px;justify-content:center}
 .types button[aria-pressed="true"]{border-width:2px}
@@ -218,7 +221,7 @@ textarea{min-height:60px;resize:vertical}
     </div>
     <div>
       <label for="edNote">Nota</label>
-      <textarea id="edNote" placeholder="Opcional"></textarea>
+      <div class="notewrap"><textarea id="edNote" placeholder="Opcional"></textarea><button type="button" class="noteclr" id="edNoteClr" aria-label="Borrar la nota" hidden>×</button></div>
     </div>
     <div class="err" id="edErr"></div>
     <div class="actions">
@@ -383,6 +386,7 @@ textarea{min-height:60px;resize:vertical}
     edType = day.t || 'trabajo';
     $('edTitle').textContent = cap(new Date(k+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long', day:'numeric', month:'long'}));
     $('edNote').value = day.note || '';
+    $('edNoteClr').hidden = !$('edNote').value;
     $('edErr').textContent = '';
     $('edSegs').innerHTML='';
     (day.segs||[]).forEach(s=>addSegRow(s.i, s.o));
@@ -410,6 +414,8 @@ textarea{min-height:60px;resize:vertical}
     $('edSegs').appendChild(row);
   }
   $('edAdd').onclick = ()=>addSegRow('', '');
+  $('edNote').addEventListener('input', ()=>{ $('edNoteClr').hidden = !$('edNote').value; });
+  $('edNoteClr').onclick = ()=>{ $('edNote').value=''; $('edNoteClr').hidden = true; $('edNote').focus(); };
   $('edClose').onclick = ()=>{ $('sheet').hidden = true; };
   $('sheet').addEventListener('click', e=>{ if (e.target.id==='sheet') $('sheet').hidden = true; });
   $('edClear').onclick = ()=>{ if (confirm('¿Borrar todos los datos de este día?')){ saveDay(edKey, null); $('sheet').hidden = true; } };
