@@ -475,6 +475,8 @@ textarea{min-height:60px;resize:vertical}
 
   // ---------- recuentos semana / mes / año ----------
   const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  // Semana del año: la semana 1 es la que contiene el 1 de enero (de lunes a domingo); cada año empieza en la 1.
+  function yWeek(d){ const j1 = new Date(d.getFullYear(), 0, 1); const doy = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - j1)/864e5); return Math.floor((doy + (j1.getDay()+6)%7)/7) + 1; }
   function monday(d){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay()+6)%7); return x; }
   function sumRange(a, b){ // a..b inclusive (Date)
     const todayKey = ymd(new Date()); let w=0, p=0, n=0; const counts={};
@@ -493,19 +495,20 @@ textarea{min-height:60px;resize:vertical}
     if (rMode==='semana'){
       a = monday(rRef); b = new Date(a); b.setDate(a.getDate()+6);
       const f = d => d.getDate()+' '+d.toLocaleDateString('es-ES',{month:'short'}).replace('.','');
-      name = (ymd(a)===ymd(monday(now)) ? 'Esta semana · ' : '') + f(a)+' – '+f(b);
+      name = 'Semana ' + yWeek(a) + (a.getFullYear()!==b.getFullYear() ? ' / Semana ' + yWeek(b) : ''); var sub = (ymd(a)===ymd(monday(now)) ? 'Esta semana · ' : '') + f(a)+' – '+f(b);
       ['L','M','X','J','V','S','D'].forEach((l,i)=>{ const d=new Date(a); d.setDate(a.getDate()+i); groups.push({l, a:d, b:d, cur: ymd(d)===ymd(now)}); });
     } else if (rMode==='mes'){
       a = new Date(rRef.getFullYear(), rRef.getMonth(), 1); b = new Date(rRef.getFullYear(), rRef.getMonth()+1, 0);
       name = cap(a.toLocaleDateString('es-ES',{month:'long', year:'numeric'}));
       let s = new Date(a), i = 1;
       while (s <= b){ const e = new Date(monday(s)); e.setDate(e.getDate()+6); const end = e > b ? new Date(b) : e;
-        groups.push({l:'S'+i, a:new Date(s), b:end, cur: now>=s && now<=new Date(end.getFullYear(),end.getMonth(),end.getDate(),23,59)}); s = new Date(end); s.setDate(s.getDate()+1); i++; }
+        groups.push({l:'S'+yWeek(s), a:new Date(s), b:end, cur: now>=s && now<=new Date(end.getFullYear(),end.getMonth(),end.getDate(),23,59)}); s = new Date(end); s.setDate(s.getDate()+1); i++; }
     } else {
       a = new Date(rRef.getFullYear(), 0, 1); b = new Date(rRef.getFullYear(), 11, 31); name = 'Año ' + a.getFullYear();
       MESES.forEach((l,i)=>groups.push({l, a:new Date(a.getFullYear(), i, 1), b:new Date(a.getFullYear(), i+1, 0), cur: now.getFullYear()===a.getFullYear() && now.getMonth()===i}));
     }
     $('rName').textContent = name;
+    if (rMode==='semana'){ const sm = document.createElement('div'); sm.className='sub'; sm.style.fontWeight='500'; sm.textContent = sub; $('rName').appendChild(sm); }
     const tot = sumRange(a, b > now ? now : b);
     $('rTotal').textContent = fmtL(tot.w);
     const vals = groups.map(g=> g.a > now ? null : sumRange(g.a, g.b > now ? now : g.b).w);

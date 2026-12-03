@@ -1,6 +1,6 @@
 // Mi Fichaje — service worker: guarda la app en el móvil para que funcione sin conexión
 // y se actualiza sola al cerrar y abrir la app. Sube el número de CACHE en cada cambio.
-const CACHE = 'mifichaje-v3';
+const CACHE = 'mifichaje-v4';
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 
