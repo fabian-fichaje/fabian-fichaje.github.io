@@ -17,8 +17,8 @@
   --bg:#f3f5f8; --surface:#ffffff; --surface2:#eef1f6; --line:#d9dfe8; --fg:#141a24; --muted:#5d6879;
   --accent:#1f56d6; --accent-fg:#ffffff; --accent-soft:#e3ebfd;
   --ok:#11845b; --warn:#b45f06; --danger:#c3352f;
-  --t-trabajo:#1f56d6; --t-baja:#c3352f; --t-permiso:#7b3fd1; --t-asuntos:#b97700; --t-vacaciones:#11845b; --t-festivo:#5d6879;
-  --t-trabajo-bg:#e3ebfd; --t-baja-bg:#fbe5e4; --t-permiso-bg:#efe6fb; --t-asuntos-bg:#fbf0d9; --t-vacaciones-bg:#ddf3ea; --t-festivo-bg:#e7eaef;
+  --t-trabajo:#1f56d6; --t-baja:#c3352f; --t-permiso:#7b3fd1; --t-asuntos:#b97700; --t-vacaciones:#11845b; --t-festivo:#5d6879; --t-medico:#0b7f9c;
+  --t-trabajo-bg:#e3ebfd; --t-baja-bg:#fbe5e4; --t-permiso-bg:#efe6fb; --t-asuntos-bg:#fbf0d9; --t-vacaciones-bg:#ddf3ea; --t-festivo-bg:#e7eaef; --t-medico-bg:#dcf1f6;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
   --r:14px; color-scheme:light;
@@ -27,8 +27,8 @@
   --bg:#0d1118; --surface:#151b25; --surface2:#1c2431; --line:#2a3444; --fg:#e8edf5; --muted:#93a0b4;
   --accent:#6f9bff; --accent-fg:#0b1220; --accent-soft:#1c2a48;
   --ok:#43c99a; --warn:#f0a646; --danger:#ff7a72;
-  --t-trabajo:#6f9bff; --t-baja:#ff7a72; --t-permiso:#b993ff; --t-asuntos:#f0b545; --t-vacaciones:#43c99a; --t-festivo:#93a0b4;
-  --t-trabajo-bg:#1c2a48; --t-baja-bg:#3a1d1f; --t-permiso-bg:#2b2142; --t-asuntos-bg:#3a2c12; --t-vacaciones-bg:#143528; --t-festivo-bg:#232b37;
+  --t-trabajo:#6f9bff; --t-baja:#ff7a72; --t-permiso:#b993ff; --t-asuntos:#f0b545; --t-vacaciones:#43c99a; --t-festivo:#93a0b4; --t-medico:#4cc6e3;
+  --t-trabajo-bg:#1c2a48; --t-baja-bg:#3a1d1f; --t-permiso-bg:#2b2142; --t-asuntos-bg:#3a2c12; --t-vacaciones-bg:#143528; --t-festivo-bg:#232b37; --t-medico-bg:#123540;
   color-scheme:dark}}
 *{box-sizing:border-box} [hidden]{display:none!important}
 html,body{margin:0}
@@ -170,7 +170,7 @@ textarea{min-height:60px;resize:vertical}
     <div class="legend" id="legend"></div>
     <div class="row" style="margin-top:16px"><h2>Resumen del mes</h2></div>
     <div class="totals" id="totals"></div>
-    <p class="note">Toca cualquier día para corregir fichajes o marcarlo como baja, permiso, asuntos propios, vacaciones o festivo.</p>
+    <p class="note">Toca cualquier día para corregir fichajes o marcarlo como baja, permiso, asuntos propios, vacaciones, festivo o médico.</p>
     <div class="row" style="margin-top:12px"><h2>Copia de seguridad</h2></div>
     <p class="note">Tus fichajes se guardan solo en este móvil. Haz una copia de vez en cuando por si cambias de teléfono o borras la app.</p>
     <div class="backup">
@@ -223,7 +223,8 @@ textarea{min-height:60px;resize:vertical}
   const STORE = 'mifichaje.v1';
   const TYPES = [
     {k:'trabajo', n:'Trabajo'}, {k:'baja', n:'Baja'}, {k:'permiso', n:'Permiso'},
-    {k:'asuntos', n:'Asuntos propios'}, {k:'vacaciones', n:'Vacaciones'}, {k:'festivo', n:'Festivo'}
+    {k:'asuntos', n:'Asuntos propios'}, {k:'vacaciones', n:'Vacaciones'}, {k:'festivo', n:'Festivo'},
+    {k:'medico', n:'Médico'}
   ];
   const TNAME = Object.fromEntries(TYPES.map(t=>[t.k,t.n]));
   const $ = id => document.getElementById(id);
@@ -343,7 +344,7 @@ textarea{min-height:60px;resize:vertical}
         b.dataset.t = t;
         b.style.background = 'var(--t-'+t+'-bg)'; h.style.color = 'var(--t-'+t+')';
         if ((day.segs||[]).length){ h.textContent = fmt(c.worked); workedTotal += c.worked; pauseTotal += c.pause; workDays++; }
-        else h.textContent = {baja:'Baja',permiso:'Perm.',asuntos:'A.P.',vacaciones:'Vac.',festivo:'Fest.'}[t] || '';
+        else h.textContent = {baja:'Baja',permiso:'Perm.',asuntos:'A.P.',vacaciones:'Vac.',festivo:'Fest.',medico:'Méd.'}[t] || '';
         if (t!=='trabajo') counts[t] = (counts[t]||0)+1;
       }
       b.append(n,h);
