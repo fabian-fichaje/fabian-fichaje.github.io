@@ -119,6 +119,10 @@ textarea{min-height:60px;resize:vertical}
 .bar i{display:block;width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:var(--accent);min-height:2px}
 .bar.cur i{background:var(--fg)}
 .bar small{font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:3px;white-space:nowrap}
+.yexp{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.yrow{display:flex;gap:8px;align-items:stretch}
+.yrow select{flex:1;min-height:44px}
+.yrow .btn{flex:1}
 .blabels{display:flex;gap:6px;margin-top:4px}
 .blabels span{flex:1;text-align:center;font-size:11px;color:var(--muted);font-weight:600;min-width:0;white-space:nowrap;overflow:hidden}
 @media (prefers-reduced-motion:no-preference){.state.in .dot{animation:beat 2s ease-in-out infinite}@keyframes beat{50%{opacity:.45}}}
@@ -192,6 +196,10 @@ textarea{min-height:60px;resize:vertical}
     <div class="bars" id="rBars"></div>
     <div class="blabels" id="rLabels"></div>
     <div class="totals" id="rStats" style="margin-top:16px"></div>
+    <div class="yexp" id="rExport" hidden>
+      <label for="rYear" id="rYearLbl">Año a exportar</label>
+      <div class="yrow"><select id="rYear"></select><button class="btn small" id="rExportBtn">Exportar a Excel</button></div>
+    </div>
   </section>
 </div>
 
@@ -509,6 +517,7 @@ textarea{min-height:60px;resize:vertical}
       MESES.forEach((l,i)=>groups.push({l, a:new Date(a.getFullYear(), i, 1), b:new Date(a.getFullYear(), i+1, 0), cur: now.getFullYear()===a.getFullYear() && now.getMonth()===i}));
     }
     $('rName').textContent = name;
+    renderYearExport(a.getFullYear());
     if (rMode==='semana'){ const sm = document.createElement('div'); sm.className='sub'; sm.style.fontWeight='500'; sm.textContent = sub; $('rName').appendChild(sm); }
     const tot = sumRange(a, b > now ? now : b);
     $('rTotal').textContent = fmtL(tot.w);
@@ -530,6 +539,42 @@ textarea{min-height:60px;resize:vertical}
     TYPES.slice(1).forEach(t=>{ if (tot.counts[t.k]) add(String(tot.counts[t.k]), 'Días de '+t.n.toLowerCase()); });
   }
   document.querySelectorAll('#rMode button').forEach(b=>b.onclick=()=>{ rMode=b.dataset.m; rRef=new Date(); renderRes(); });
+  function yearsWithData(){
+    const ys = new Set(Object.keys(days).map(k=>Number(k.slice(0,4)))); ys.add(new Date().getFullYear());
+    return [...ys].sort((x,y)=>y-x);
+  }
+  function renderYearExport(y){
+    const box = $('rExport'); box.hidden = rMode!=='anio'; if (box.hidden) return;
+    const ys = yearsWithData(); if (!ys.includes(y)) ys.push(y), ys.sort((a,b)=>b-a);
+    const sel = $('rYear'); sel.innerHTML='';
+    ys.forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o); });
+    sel.value = String(y);
+    const multi = ys.length > 1; sel.hidden = !multi; $('rYearLbl').hidden = !multi;
+  }
+  $('rYear').onchange = ()=>{ rRef = new Date(Number($('rYear').value), 0, 1); renderRes(); };
+  $('rExportBtn').onclick = ()=>{
+    const y = Number($('rYear').value || new Date().getFullYear());
+    const q = v => '"'+String(v).replace(/"/g,'""')+'"';
+    const MESL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const rows = [['Fecha','Día','Semana','Tipo','Tramos','Horas trabajadas','Pausas','Nota'].map(q).join(';')];
+    let yw = 0, yp = 0, yd = 0; const todayKey = ymd(new Date());
+    for (let m=0; m<12; m++){
+      let mw = 0, mp = 0, md = 0, any = false;
+      const n = new Date(y, m+1, 0).getDate();
+      for (let d=1; d<=n; d++){
+        const k = y+'-'+pad(m+1)+'-'+pad(d); const day = getDay(k); if (!day) continue;
+        any = true; const c = dayCalc(day, k===todayKey);
+        if ((day.segs||[]).length){ mw += c.worked; mp += c.pause; md++; }
+        const dt = new Date(y,m,d);
+        rows.push([pad(d)+'/'+pad(m+1)+'/'+y, dt.toLocaleDateString('es-ES',{weekday:'long'}), 'S'+yWeek(dt), TNAME[day.t||'trabajo'],
+          (day.segs||[]).map(s=>s.i+'-'+(s.o||'')).join(' | '), fmt(c.worked), fmt(c.pause), day.note||''].map(q).join(';'));
+      }
+      if (any) rows.push(['TOTAL '+MESL[m].toUpperCase(),'','',md+(md===1?' día':' días'),'',fmtL(mw),fmtL(mp),''].map(q).join(';'));
+      yw += mw; yp += mp; yd += md;
+    }
+    rows.push(['TOTAL AÑO '+y,'','',yd+(yd===1?' día':' días'),'',fmtL(yw),fmtL(yp),''].map(q).join(';'));
+    deliver('fichajes-'+y+'.csv', '\uFEFF' + rows.join('\r\n'), 'text/csv');
+  };
   function shiftRes(dir){
     const r = new Date(rRef);
     if (rMode==='semana') r.setDate(r.getDate()+7*dir); else if (rMode==='mes') r.setMonth(r.getMonth()+dir, 1); else r.setFullYear(r.getFullYear()+dir, 0, 1);
