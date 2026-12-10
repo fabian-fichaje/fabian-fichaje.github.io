@@ -110,6 +110,9 @@ textarea{min-height:60px;resize:vertical}
 .types button[aria-pressed="true"]{border-width:2px}
 .edseg{display:grid;grid-template-columns:1fr 1fr 40px;gap:8px;align-items:end}
 .edseg button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--danger);font-size:18px;cursor:pointer}
+.edadd{display:flex;flex-direction:column;align-items:flex-end}
+.edpause label{color:var(--warn)}
+.edpause input{border-color:var(--warn)}
 .err{color:var(--danger);font-size:13px}
 .tabs.t3{grid-template-columns:1fr 1fr 1fr}
 .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface2);border-radius:10px;padding:3px}
@@ -216,8 +219,9 @@ textarea{min-height:60px;resize:vertical}
       <div class="types" id="edTypes"></div>
     </div>
     <div>
-      <div class="row"><label style="margin:0">Tramos de trabajo</label><button class="link" id="edAdd">+ Añadir tramo</button></div>
+      <div class="row"><label style="margin:0">Tramos de trabajo</label><div class="edadd"><button class="link" id="edAdd">+ Añadir tramo</button><button class="link" id="edAddP" style="color:var(--warn)">+ Añadir pausa</button></div></div>
       <div id="edSegs" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
+      <div id="edPauses" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
     </div>
     <div>
       <label for="edNote">Nota</label>
@@ -388,7 +392,7 @@ textarea{min-height:60px;resize:vertical}
     $('edNote').value = day.note || '';
     $('edNoteClr').hidden = !$('edNote').value;
     $('edErr').textContent = '';
-    $('edSegs').innerHTML='';
+    $('edSegs').innerHTML=''; $('edPauses').innerHTML='';
     (day.segs||[]).forEach(s=>addSegRow(s.i, s.o));
     renderTypes();
     $('sheet').hidden = false;
@@ -414,6 +418,15 @@ textarea{min-height:60px;resize:vertical}
     $('edSegs').appendChild(row);
   }
   $('edAdd').onclick = ()=>addSegRow('', '');
+  // Pausa olvidada: se mete inicio y fin, y al guardar parte el tramo en dos
+  function addPauseRow(){
+    const row = document.createElement('div'); row.className='edseg edpause'; segN++;
+    row.innerHTML = '<div><label for="pi'+segN+'">Inicio pausa</label><input type="time" id="pi'+segN+'"></div><div><label for="po'+segN+'">Fin pausa</label><input type="time" id="po'+segN+'"></div><button type="button" aria-label="Quitar pausa">×</button>';
+    row.querySelector('button').onclick = ()=>row.remove();
+    $('edPauses').appendChild(row);
+    row.querySelector('input').focus();
+  }
+  $('edAddP').onclick = addPauseRow;
   $('edNote').addEventListener('input', ()=>{ $('edNoteClr').hidden = !$('edNote').value; });
   $('edNoteClr').onclick = ()=>{ $('edNote').value=''; $('edNoteClr').hidden = true; $('edNote').focus(); };
   $('edClose').onclick = ()=>{ $('sheet').hidden = true; };
@@ -432,6 +445,21 @@ textarea{min-height:60px;resize:vertical}
     for (let i=1;i<segs.length;i++){
       if (!segs[i-1].o) return $('edErr').textContent = 'Solo el último tramo puede quedar sin salida.';
       if (toMin(segs[i].i) < toMin(segs[i-1].o)) return $('edErr').textContent = 'Hay tramos que se solapan.';
+    }
+    const pauses = [];
+    for (const row of $('edPauses').querySelectorAll('.edpause')){
+      const [a,b] = row.querySelectorAll('input');
+      if (!a.value && !b.value) continue;
+      if (!a.value || !b.value) return $('edErr').textContent = 'Cada pausa necesita hora de inicio y de fin.';
+      if (toMin(b.value) <= toMin(a.value)) return $('edErr').textContent = 'El fin de la pausa debe ser posterior al inicio ('+a.value+').';
+      pauses.push({i:a.value, o:b.value});
+    }
+    pauses.sort((x,y)=>toMin(x.i)-toMin(y.i));
+    for (const p of pauses){
+      const k = segs.findIndex(s=>toMin(p.i) > toMin(s.i) && (!s.o || toMin(p.o) < toMin(s.o)));
+      if (k<0) return $('edErr').textContent = 'La pausa '+p.i+'–'+p.o+' debe quedar dentro de un tramo de trabajo.';
+      const s = segs[k];
+      segs.splice(k, 1, {i:s.i, o:p.i}, {i:p.o, o:s.o});
     }
     const note = $('edNote').value.trim();
     if (!segs.length && edType==='trabajo' && !note){ saveDay(edKey, null); }
