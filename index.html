@@ -114,6 +114,11 @@ textarea{min-height:60px;resize:vertical}
 .edpause label{color:var(--warn)}
 .edpause input{border-color:var(--warn)}
 .err{color:var(--danger);font-size:13px}
+.edtotal{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:12px 14px}
+.edtotal[hidden]{display:none}
+.edtotal b{display:block;font-size:14px;font-weight:600}
+.edtotal small{display:block;font-size:12px;color:var(--muted)}
+.edtotal strong{font-size:24px;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
 .tabs.t3{grid-template-columns:1fr 1fr 1fr}
 .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface2);border-radius:10px;padding:3px}
 .seg3 button{border:0;background:none;color:var(--muted);font:600 14px var(--sans);padding:8px;border-radius:8px;cursor:pointer}
@@ -223,6 +228,7 @@ textarea{min-height:60px;resize:vertical}
       <div id="edSegs" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
       <div id="edPauses" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
     </div>
+    <div class="edtotal" id="edTotal" aria-live="polite" hidden><div><b>Horas trabajadas</b><small id="edTotalSub"></small></div><strong id="edTotalVal"></strong></div>
     <div>
       <label for="edNote">Nota</label>
       <div class="notewrap"><textarea id="edNote" placeholder="Opcional"></textarea><button type="button" class="noteclr" id="edNoteClr" aria-label="Borrar la nota" hidden>×</button></div>
@@ -395,6 +401,7 @@ textarea{min-height:60px;resize:vertical}
     $('edSegs').innerHTML=''; $('edPauses').innerHTML='';
     (day.segs||[]).forEach(s=>addSegRow(s.i, s.o));
     renderTypes();
+    updateTotal();
     $('sheet').hidden = false;
   }
   function renderTypes(){
@@ -409,12 +416,27 @@ textarea{min-height:60px;resize:vertical}
       box.appendChild(b);
     });
   }
+  // Total del día en el editor: tramos menos pausas, se recalcula al cambiar cualquier hora
+  const hMin = m => Math.floor(m/60)+' h '+pad(m%60)+' min';
+  function updateTotal(){
+    const read = sel => [...$('sheet').querySelectorAll(sel)].map(r=>{ const [a,b]=r.querySelectorAll('input'); return {i:a.value, o:b.value}; })
+      .filter(x=>x.i && x.o && toMin(x.o)>toMin(x.i)).map(x=>[toMin(x.i), toMin(x.o)]).sort((a,b)=>a[0]-b[0]);
+    const segs = read('#edSegs .edseg'), pauses = read('#edPauses .edpause');
+    $('edTotal').hidden = !segs.length;
+    if (!segs.length) return;
+    let worked = 0, pause = 0;
+    segs.forEach(([a,b],n)=>{ worked += b-a; if (n) pause += Math.max(0, a-segs[n-1][1]); });
+    pauses.forEach(([a,b])=>{ if (segs.some(([i,o])=>a>i && b<o)){ worked -= b-a; pause += b-a; } });
+    $('edTotalVal').textContent = hMin(Math.max(0, worked));
+    $('edTotalSub').textContent = pause ? 'Pausa descontada: '+(pause<60 ? pause+' min' : hMin(pause)) : 'Sin pausas';
+  }
+  ['input','change'].forEach(ev=>$('sheet').addEventListener(ev, updateTotal));
   function addSegRow(i, o){
     const row = document.createElement('div'); row.className='edseg'; segN++;
     row.innerHTML = '<div><label for="si'+segN+'">Entrada</label><input type="time" id="si'+segN+'"></div><div><label for="so'+segN+'">Salida</label><input type="time" id="so'+segN+'"></div><button type="button" aria-label="Quitar tramo">×</button>';
     row.querySelector('#si'+segN).value = i || '';
     row.querySelector('#so'+segN).value = o || '';
-    row.querySelector('button').onclick = ()=>row.remove();
+    row.querySelector('button').onclick = ()=>{ row.remove(); updateTotal(); };
     $('edSegs').appendChild(row);
   }
   $('edAdd').onclick = ()=>addSegRow('', '');
@@ -422,7 +444,7 @@ textarea{min-height:60px;resize:vertical}
   function addPauseRow(){
     const row = document.createElement('div'); row.className='edseg edpause'; segN++;
     row.innerHTML = '<div><label for="pi'+segN+'">Inicio pausa</label><input type="time" id="pi'+segN+'"></div><div><label for="po'+segN+'">Fin pausa</label><input type="time" id="po'+segN+'"></div><button type="button" aria-label="Quitar pausa">×</button>';
-    row.querySelector('button').onclick = ()=>row.remove();
+    row.querySelector('button').onclick = ()=>{ row.remove(); updateTotal(); };
     $('edPauses').appendChild(row);
     row.querySelector('input').focus();
   }
