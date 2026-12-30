@@ -114,11 +114,13 @@ textarea{min-height:60px;resize:vertical}
 .edpause label{color:var(--warn)}
 .edpause input{border-color:var(--warn)}
 .err{color:var(--danger);font-size:13px}
-.edtotal{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:12px 14px}
+.edtotal{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:12px 14px}
 .edtotal[hidden]{display:none}
 .edtotal b{display:block;font-size:14px;font-weight:600}
-.edtotal small{display:block;font-size:12px;color:var(--muted)}
-.edtotal strong{font-size:24px;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.edtotal strong{font-size:24px;color:var(--accent);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.edtotal .edp{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);align-self:stretch}
+.edtotal strong.edp{color:var(--warn)}
+.edtotal b.edp{display:flex;align-items:center;margin-right:-10px;padding-right:10px}
 .tabs.t3{grid-template-columns:1fr 1fr 1fr}
 .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface2);border-radius:10px;padding:3px}
 .seg3 button{border:0;background:none;color:var(--muted);font:600 14px var(--sans);padding:8px;border-radius:8px;cursor:pointer}
@@ -228,7 +230,7 @@ textarea{min-height:60px;resize:vertical}
       <div id="edSegs" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
       <div id="edPauses" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
     </div>
-    <div class="edtotal" id="edTotal" aria-live="polite" hidden><div><b>Horas trabajadas</b><small id="edTotalSub"></small></div><strong id="edTotalVal"></strong></div>
+    <div class="edtotal" id="edTotal" aria-live="polite" hidden><b>Horas trabajadas</b><strong id="edTotalVal"></strong><b class="edp">Tiempo de pausa</b><strong class="edp" id="edTotalPause"></strong></div>
     <div>
       <label for="edNote">Nota</label>
       <div class="notewrap"><textarea id="edNote" placeholder="Opcional"></textarea><button type="button" class="noteclr" id="edNoteClr" aria-label="Borrar la nota" hidden>×</button></div>
@@ -428,7 +430,7 @@ textarea{min-height:60px;resize:vertical}
     segs.forEach(([a,b],n)=>{ worked += b-a; if (n) pause += Math.max(0, a-segs[n-1][1]); });
     pauses.forEach(([a,b])=>{ if (segs.some(([i,o])=>a>i && b<o)){ worked -= b-a; pause += b-a; } });
     $('edTotalVal').textContent = hMin(Math.max(0, worked));
-    $('edTotalSub').textContent = pause ? 'Pausa descontada: '+(pause<60 ? pause+' min' : hMin(pause)) : 'Sin pausas';
+    $('edTotalPause').textContent = pause<60 ? pause+' min' : hMin(pause);
   }
   ['input','change'].forEach(ev=>$('sheet').addEventListener(ev, updateTotal));
   function addSegRow(i, o){
